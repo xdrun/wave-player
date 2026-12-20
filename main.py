@@ -21,7 +21,7 @@ class Window(QWidget):
     def main_label(self):
         self.layout = QVBoxLayout()
 
-        self.main_menu = QLabel("Наколки.mp3")
+        self.main_menu = QLabel("ONDA ANDAR - С888ОН.mp3")
         self.main_menu.resize(240, 120)
         self.main_menu.setStyleSheet("color: black;")
         self.main_menu.setAlignment(Qt.AlignmentFlag.AlignCenter)
