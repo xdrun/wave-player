@@ -1,11 +1,11 @@
 import sys
-from PySide6.QtWidgets import QWidget, QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit
+from PySide6.QtWidgets import QWidget, QFrame,  QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtGui import QPixmap
 
 
-class Window(QWidget):
+class HomePage(QWidget):
 
     def __init__(self):
         super().__init__()
@@ -20,18 +20,23 @@ class Window(QWidget):
         self.photo_music()
         self.main_music()
         self.tracks()
-        self.apply_track()
         self.volume_slider()
         self.progress_slider()
         self.music_button()
+        self.widgetstack()
         self.home_button()
         self.search_bar()
+        self.home_layout()
+        self.recently_track(self.track)
+        self.apply_track()
+        self.liked_track()
+        self.recently_playlist()
 
         self.card_layout.addStretch()
 
     def home_button(self):
         self.left_button = QVBoxLayout()
-        self.left_button.setContentsMargins(240, 24, 24, 0)
+        self.left_button.setContentsMargins(420, 24, 24, 0)
         self.left_button.setSpacing(12)
 
         self.nav_row = QHBoxLayout()
@@ -49,48 +54,73 @@ class Window(QWidget):
         self.nav_row.addWidget(self.library_but)
 
         self.left_button.addLayout(self.nav_row)
-        self.left_button.addStretch()
+        self.left_button.addWidget(self.stack)
 
         self.layoutH.addLayout(self.left_button)
         self.layoutH.addStretch()
         self.layoutH.addWidget(self.widget)
+
+        self.h_but.clicked.connect(self.onhome)
+        self.library_but.clicked.connect(self.onlibrary)
     
     def search_bar(self):
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Поиск..")
-        self.search_input.setFixedSize(320, 34)
+        self.search_input.setFixedSize(360, 34)
         self.search_input.setStyleSheet("background-color: #202020; color: white; border-radius: 4px; padding: 0 10px; font-size: 14px")
 
         self.nav_row.addWidget(self.search_input)
         self.nav_row.addStretch()
 
+    def widgetstack(self):
+        self.stack = QStackedWidget()
+        self.home_page = QWidget()
+        self.library_page = LibraryPage()
+
+        self.stack.addWidget(self.home_page)
+        self.stack.addWidget(self.library_page)
+        self.stack.setCurrentWidget(self.home_page)
+
+    def onhome(self):
+        self.stack.setCurrentWidget(self.home_page)
+
+    def onlibrary(self):
+        self.stack.setCurrentWidget(self.library_page)
+
     def tracks(self):
         self.track_index = 0
         self.track = [
             {
-          "title": "Ты похож на кота - ШГШ",
+          "title": "Ты похож на кота",
           "audio": "assets/kot.mp3",
           "cover": "assets/kot.jpg",
+          "author": "ШГШ"
              },
              {
-          "title": "С888ОН - Онда Андар",
+          "title": "С888ОН",
           "audio": "assets/nakolki.mp3",
           "cover": "assets/nakolki.jpg",
+          "author": "Onda Andar"
              },
              {
-          "title": "Ван Хельсинг - Королевский17",
+          "title": "Ван Хельсинг",
           "audio": "assets/vanhelsing.mp3",
           "cover": "assets/vanhelsing.jpg",
+          "author": "Королевский17"
               },
                      ]
 
     def apply_track(self):
         self.current_track = self.track[self.track_index]
-        self.main_menu.setText(self.current_track["title"])
+        self.title_label.setText(self.current_track["title"])
+        self.author_label.setText(self.current_track["author"])
         pixmap = QPixmap(self.current_track["cover"])
         scaled = pixmap.scaled(360, 360, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
         self.cover_label.setPixmap(scaled)
         self.music.setSource(QUrl.fromLocalFile(self.current_track["audio"]))
+
+
+        self.move_recently(self.current_track)   
 
     def main_cont(self):
         self.widget = QWidget()
@@ -110,12 +140,18 @@ class Window(QWidget):
         self.widget.setLayout(self.card_layout)
 
     def main_label(self):
-        self.main_menu = QLabel()
-        self.main_menu.resize(420, 220)
-        self.main_menu.setStyleSheet("font-size: 16px; font-weight: bold; color: white;")
-        self.main_menu.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.title_label = QLabel()
+        self.title_label.resize(420, 220)
+        self.title_label.setStyleSheet("font-size: 16px; font-weight: bold; color: white;")
+        self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.card_layout.addWidget(self.main_menu)
+        self.author_label = QLabel()
+        self.author_label.resize(420, 220)
+        self.author_label.setStyleSheet("font-size: 14px; font-weight: bold; color: grey;")
+        self.author_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.card_layout.addWidget(self.title_label)
+        self.card_layout.addWidget(self.author_label)
 
     def main_music(self):
         self.music = QMediaPlayer()
@@ -248,9 +284,100 @@ class Window(QWidget):
         seconds = total_sec % 60
         return f"{minutes:02d}:{seconds:02d}"
 
+    def home_layout(self):
+        self.basic_layout = QVBoxLayout(self.home_page)
+
+    def recently_card(self, track):
+        frame = QFrame(self.home_page)
+        card_layout = QVBoxLayout()
+
+        label_cover = QLabel()
+        pixmap = QPixmap(track["cover"])
+        scaled = pixmap.scaled(160, 160, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        label_cover.setPixmap(scaled)
+
+        label_author = QLabel(track["author"])
+        label_author.setStyleSheet("color: white; font-size: 14px;")
+
+        label_name = QLabel(track["title"])
+        label_name.setStyleSheet("color: grey; font-size: 14px;")
+
+        card_layout.addWidget(label_cover)
+        card_layout.addWidget(label_author)
+        card_layout.addWidget(label_name)
+
+        frame.setLayout(card_layout)
+        return frame
+
+    def recently_track(self, tracks):
+        self.basic_layout.setContentsMargins(0, 52, 0, 0)
+
+        label = QLabel("Недавно игравшие")
+        label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
+        self.basic_layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignLeft)
+        
+        self.recent_track_layout = QHBoxLayout()
+        self.basic_layout.addLayout(self.recent_track_layout)
+        self.basic_layout.addSpacing(52)
+
+        self.recent_track = list(self.track)
+        self.render_recent_track()
+
+    def render_recent_track(self):
+        while self.recent_track_layout.count():
+            item = self.recent_track_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        
+        for track in self.recent_track:
+            card = self.recently_card(track)
+            self.recent_track_layout.addWidget(card)
+    
+    def move_recently(self, track):
+        if track in self.recent_track:
+            self.recent_track.remove(track)
+        self.recent_track.insert(0, track)
+        self.render_recent_track()
+
+    def liked_track(self):
+        label = QLabel("Любимые песни")
+        label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
+        self.basic_layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignLeft)
+        
+        self.liked_track_layout = QHBoxLayout()
+        self.basic_layout.addLayout(self.liked_track_layout)
+        self.basic_layout.addSpacing(52)
+
+    def recently_playlist(self):
+        label = QLabel("Недавние Плейлисты")
+        label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
+        self.basic_layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        self.recently_playlist_layout = QHBoxLayout()
+        self.basic_layout.addLayout(self.recently_playlist_layout)
+        self.basic_layout.addStretch()
+
+
+
+
+class LibraryPage(QWidget):
+    
+    def __init__(self):
+        super().__init__()
+        self.setStyleSheet("background-color: #121212;")
+
+        self.layout = QVBoxLayout(self)
+        self.layout.setContentsMargins(24, 24, 24, 24)
+
+        self.label = QLabel("Библиотека")
+        self.label.setStyleSheet("color: white; font-size: 24px; font-weight: bold;")
+        self.layout.addWidget(self.label)
+        self.layout.addStretch()
+
 app = QApplication(sys.argv)
 
-win = Window()
+win = HomePage()
 win.show()
 
 sys.exit(app.exec())
