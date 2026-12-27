@@ -1,5 +1,5 @@
 import sys
-from PySide6.QtWidgets import QWidget, QFrame,  QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget
+from PySide6.QtWidgets import QWidget, QFrame,  QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget, QMenu
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtGui import QPixmap
@@ -16,6 +16,8 @@ class HomePage(QWidget):
         self.layoutH = QHBoxLayout()
 
         self.main_cont()
+        self.side_bar()
+        self.help_button()
         self.main_label()
         self.photo_music()
         self.main_music()
@@ -28,15 +30,19 @@ class HomePage(QWidget):
         self.search_bar()
         self.home_layout()
         self.recently_track(self.track)
+        self.liked_track_list()
+        self.like_button()
+        self.history_track()
         self.apply_track()
         self.liked_track()
         self.recently_playlist()
+        self.liked_playlist()
 
         self.card_layout.addStretch()
 
     def home_button(self):
         self.left_button = QVBoxLayout()
-        self.left_button.setContentsMargins(420, 24, 24, 0)
+        self.left_button.setContentsMargins(80, 24, 24, 0)
         self.left_button.setSpacing(12)
 
         self.nav_row = QHBoxLayout()
@@ -121,6 +127,7 @@ class HomePage(QWidget):
 
 
         self.move_recently(self.current_track)   
+        self.update_like_button()
 
     def main_cont(self):
         self.widget = QWidget()
@@ -138,6 +145,113 @@ class HomePage(QWidget):
         self.card_layout.setContentsMargins(24, 24, 24, 24)
 
         self.widget.setLayout(self.card_layout)
+
+    def side_bar(self):
+        self.sidebar = QWidget()
+        self.sidebar.setFixedWidth(300)
+        self.sidebar.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.sidebar.setStyleSheet("background-color: #121212;")
+        self.layoutH.addWidget(self.sidebar)
+
+        self.slide_layout = QVBoxLayout(self.sidebar)
+        
+        history_label = QLabel("История прослушиваний")
+        history_label.setContentsMargins(0, 48, 0, 0)
+        history_label.setStyleSheet("color: white; font-size: 20px; font-weight: bold;")
+        self.slide_layout.addWidget(history_label)
+
+        self.history_list_layout = QVBoxLayout()
+        self.history_list_layout.setContentsMargins(24, 0, 0, 0)
+
+        history_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.slide_layout.addLayout(self.history_list_layout)
+
+        self.slide_layout.addStretch()     
+
+    def help_button(self):
+        top_bar = QHBoxLayout()
+        top_bar.setContentsMargins(12, 10, 12, 0)
+
+        self.help_but = QPushButton("•••")
+        self.help_but.setFixedSize(28, 24)
+        self.help_but.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.help_but.setStyleSheet(""" 
+        QPushButton {
+        color: white; font-size: 16px; border: none; border-radius: 4px;
+        }
+        QPushButton:hover {
+        color: white; background-color: #202020;
+        }""")
+
+        top_bar.addWidget(self.help_but)
+        top_bar.addStretch()
+
+        self.slide_layout.insertLayout(0, top_bar)
+
+        self.help_menu = QMenu(self)
+        self.help_menu.setStyleSheet("background-color: #181818; color: white")
+        setting_action = self.help_menu.addAction("Настройки")
+        language_action = self.help_menu.addAction("Язык")
+
+        setting_action.triggered.connect(self.open_setting)
+        language_action.triggered.connect(self.change_language)
+
+        self.help_but.clicked.connect(self.open_help_menu)
+
+    def open_help_menu(self):
+        self.help_menu.exec(self.help_but.mapToGlobal(self.help_but.rect().bottomLeft()))
+
+    def open_setting(self):
+        pass
+
+    def change_language(self):
+        pass
+
+    def history_track(self):
+        self.history_items = []
+
+    def add_history(self, track):
+        self.history_items = [
+            item for item in self.history_items
+            if not (item["title"] == track["title"] and item["author"] == track["author"])
+        ]
+        self.history_items.insert(0, track)
+        self.render_history()
+        
+    def render_history(self):
+        while self.history_list_layout.count():
+            item = self.history_list_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        for track in self.history_items:
+            row = QHBoxLayout()
+
+            cover = QLabel()
+            pixmap = QPixmap(track["cover"])
+            cover.setPixmap(pixmap.scaled(48, 48, Qt.AspectRatioMode.KeepAspectRatio))
+
+            text_box = QVBoxLayout()
+            text_box.setSpacing(2)
+            
+            title = QLabel(track["title"])
+            title.setStyleSheet("color: white; font-size: 18px;")
+
+            author = QLabel(track["author"])
+            author.setStyleSheet("color: grey; font-size: 16px;")
+
+            text_box.addWidget(title)
+            text_box.addWidget(author)
+
+            row.addWidget(cover)
+            row.addLayout(text_box)
+            row.addStretch()
+
+            wrapper = QWidget()
+            wrapper.setLayout(row)
+            self.history_list_layout.addWidget(wrapper)
+
 
     def main_label(self):
         self.title_label = QLabel()
@@ -195,6 +309,8 @@ class HomePage(QWidget):
         else:
             self.music.play()
             self.mus_but.setText("⏸")
+
+        self.add_history(self.current_track)
 
     def back_button(self):
         self.track_index = (self.track_index - 1) % len(self.track)
@@ -349,6 +465,44 @@ class HomePage(QWidget):
         self.basic_layout.addLayout(self.liked_track_layout)
         self.basic_layout.addSpacing(52)
 
+    def liked_track_list(self):
+        self.liked_tracks = []
+
+    def like_button(self):
+        self.like_but = QPushButton("♡")
+        self.like_but.setFixedSize(38, 38)
+        self.like_but.setStyleSheet("border-radius: 18px; color: white; background-color: #202020")
+
+        self.buttons.addWidget(self.like_but)
+        self.like_but.clicked.connect(self.toggle_like)
+
+    def update_like_button(self):
+        if self.current_track in self.liked_tracks:
+            self.like_but.setText("♥")
+        else:
+            self.like_but.setText("♡")
+
+    def toggle_like(self):
+        if self.current_track in self.liked_tracks:
+            self.liked_tracks.remove(self.current_track)
+        else:
+            self.liked_tracks.append(self.current_track)
+        
+        self.update_like_button()
+        self.render_liked_track()
+
+    def render_liked_track(self):
+        while self.liked_track_layout.count():
+            item = self.liked_track_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        for track in self.liked_tracks:
+            self.liked_track_layout.addWidget(self.recently_card(track))
+
+        self.liked_track_layout.addStretch()
+
     def recently_playlist(self):
         label = QLabel("Недавние Плейлисты")
         label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
@@ -356,10 +510,16 @@ class HomePage(QWidget):
 
         self.recently_playlist_layout = QHBoxLayout()
         self.basic_layout.addLayout(self.recently_playlist_layout)
+        self.basic_layout.addSpacing(52)
+
+    def liked_playlist(self):
+        label = QLabel("Любимые Плейлисты")
+        label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
+        self.basic_layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        self.liked_playlist_layout = QHBoxLayout()
+        self.basic_layout.addLayout(self.liked_playlist_layout)
         self.basic_layout.addStretch()
-
-
-
 
 class LibraryPage(QWidget):
     
