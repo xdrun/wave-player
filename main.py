@@ -1,5 +1,5 @@
 import sys
-from PySide6.QtWidgets import QWidget, QFrame,  QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget, QMenu
+from PySide6.QtWidgets import QWidget, QFrame,  QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget, QMenu, QScrollArea
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtGui import QPixmap
@@ -28,15 +28,19 @@ class HomePage(QWidget):
         self.widgetstack()
         self.home_button()
         self.search_bar()
+        self.dowload_button()
         self.home_layout()
         self.recently_track(self.track)
         self.liked_track_list()
         self.like_button()
         self.history_track()
-        self.apply_track()
+        self.init_playlists()
         self.liked_track()
         self.recently_playlist()
+        self.render_playlists()
         self.liked_playlist()
+        self.apply_track()
+        self.sync_library()
 
         self.card_layout.addStretch()
 
@@ -78,6 +82,83 @@ class HomePage(QWidget):
         self.nav_row.addWidget(self.search_input)
         self.nav_row.addStretch()
 
+        self.search_input.textChanged.connect(self.apply_search)
+
+    def apply_search(self, text=""):
+        query = text.strip().lower()
+
+        def track_matches(track):
+            if not query:
+                return True
+            return query in track["title"].lower() or query in track["author"].lower()
+
+        def playlist_matches(playlist):
+            if not query:
+                return True
+            return query in playlist["title"].lower()
+
+        self._render_track_list(self.recent_track_layout, [t for t in self.recent_track if track_matches(t)])
+        self._render_track_list(self.liked_track_layout, [t for t in self.liked_tracks if track_matches(t)], add_stretch=True)
+
+        while self.recently_playlist_layout.count():
+            item = self.recently_playlist_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        for playlist in self.playlists:
+            if playlist_matches(playlist):
+                self.recently_playlist_layout.addWidget(self.playlist_card(playlist))
+        self.recently_playlist_layout.addStretch()
+
+        self.library_page.clear_section("recent")
+        for track in self.recent_track:
+            if track_matches(track):
+                self.library_page.add_card("recent", self.recently_card(track))
+
+        self.library_page.clear_section("liked")
+        for track in self.liked_tracks:
+            if track_matches(track):
+                self.library_page.add_card("liked", self.recently_card(track))
+
+        self.library_page.clear_section("history")
+        for track in self.history_items:
+            if track_matches(track):
+                self.library_page.add_card("history", self.recently_card(track))
+
+        self.library_page.clear_section("playlists")
+        for playlist in self.playlists:
+            if playlist_matches(playlist):
+                self.library_page.add_card("playlists", self.playlist_card(playlist))
+
+    def _render_track_list(self, layout, tracks, add_stretch=False):
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        for track in tracks:
+            layout.addWidget(self.recently_card(track))
+
+        if add_stretch:
+            layout.addStretch()
+
+    def dowload_button(self):
+        self.dowload_page = DowloadPage()
+        self.stack.addWidget(self.dowload_page)
+
+        self.dowload_but = QPushButton("Загрузить")
+        self.dowload_but.setFixedSize(100, 30)
+        self.dowload_but.setStyleSheet("color: white; font-weight: bold; font-size: 18px; border-radius: 8px;")
+
+        insert_index = max(0, self.nav_row.count() - 1)
+        self.nav_row.insertWidget(insert_index, self.dowload_but)
+
+        self.dowload_but.clicked.connect(self.ondowload)
+
+    def ondowload(self):
+        self.stack.setCurrentWidget(self.dowload_page)
+
     def widgetstack(self):
         self.stack = QStackedWidget()
         self.home_page = QWidget()
@@ -86,6 +167,21 @@ class HomePage(QWidget):
         self.stack.addWidget(self.home_page)
         self.stack.addWidget(self.library_page)
         self.stack.setCurrentWidget(self.home_page)
+
+    def apply_track(self):
+        if not self.active_queue:
+            return
+        self.track_index = self.track_index % len(self.active_queue)
+        self.current_track = self.active_queue[self.track_index]
+        self.title_label.setText(self.current_track["title"])
+        self.author_label.setText(self.current_track["author"])
+        pixmap = QPixmap(self.current_track["cover"])
+        scaled = pixmap.scaled(360, 360, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        self.cover_label.setPixmap(scaled)
+        self.music.setSource(QUrl.fromLocalFile(self.current_track["audio"]))
+
+        self.move_recently(self.current_track)
+        self.update_like_button()
 
     def onhome(self):
         self.stack.setCurrentWidget(self.home_page)
@@ -114,10 +210,25 @@ class HomePage(QWidget):
           "cover": "assets/vanhelsing.jpg",
           "author": "Королевский17"
               },
+              {
+          "title": "Причина это ты",
+          "audio": "assets/it is you.mp3",
+          "cover": "assets/it is you.jpg",
+          "author": "zhanulka"
+              },
+              {
+          "title": "Голая",
+          "audio": "assets/golaya.mp3",
+          "cover": "assets/golaya.jpg",
+          "author": "zhanulka"
+              },
                      ]
 
     def apply_track(self):
-        self.current_track = self.track[self.track_index]
+        if not self.active_queue:
+            return
+        self.track_index = self.track_index % len(self.active_queue)
+        self.current_track = self.active_queue[self.track_index]
         self.title_label.setText(self.current_track["title"])
         self.author_label.setText(self.current_track["author"])
         pixmap = QPixmap(self.current_track["cover"])
@@ -125,8 +236,7 @@ class HomePage(QWidget):
         self.cover_label.setPixmap(scaled)
         self.music.setSource(QUrl.fromLocalFile(self.current_track["audio"]))
 
-
-        self.move_recently(self.current_track)   
+        self.move_recently(self.current_track)
         self.update_like_button()
 
     def main_cont(self):
@@ -217,6 +327,8 @@ class HomePage(QWidget):
         ]
         self.history_items.insert(0, track)
         self.render_history()
+
+        self.sync_library()
         
     def render_history(self):
         while self.history_list_layout.count():
@@ -313,12 +425,12 @@ class HomePage(QWidget):
         self.add_history(self.current_track)
 
     def back_button(self):
-        self.track_index = (self.track_index - 1) % len(self.track)
+        self.track_index = (self.track_index - 1) % len(self.active_queue)
         self.apply_track()
 
 
     def next_button(self):
-        self.track_index = (self.track_index + 1) % len(self.track)
+        self.track_index = (self.track_index + 1) % len(self.active_queue)
         self.apply_track()
 
 
@@ -456,6 +568,8 @@ class HomePage(QWidget):
         self.recent_track.insert(0, track)
         self.render_recent_track()
 
+        self.sync_library()
+
     def liked_track(self):
         label = QLabel("Любимые песни")
         label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
@@ -491,6 +605,8 @@ class HomePage(QWidget):
         self.update_like_button()
         self.render_liked_track()
 
+        self.sync_library()
+
     def render_liked_track(self):
         while self.liked_track_layout.count():
             item = self.liked_track_layout.takeAt(0)
@@ -521,8 +637,211 @@ class HomePage(QWidget):
         self.basic_layout.addLayout(self.liked_playlist_layout)
         self.basic_layout.addStretch()
 
+    def init_playlists(self):
+        self.playlists = [
+            {
+                "title": "Короткий микс",
+                "cover": "assets/kot.jpg",
+                "tracks": [self.track[0], self.track[1]],
+            },
+            {
+                "title": "zhanulka",
+                "cover": "assets/golaya.jpg",
+                "tracks": [self.track[3], self.track[4]],
+            },
+        ]
+
+        self.active_queue = self.track
+
+    def playlist_card(self, playlist):
+        btn = QPushButton()
+        btn.setFixedSize(180, 220)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setStyleSheet("""
+            QPushButton {
+                background-color: #181818;
+                border-radius: 10px;
+                border: none;
+            }
+            QPushButton:hover {
+                background-color: #282828;
+            }
+        """)
+
+        layout = QVBoxLayout(btn)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(6)
+
+        cover = QLabel()
+        pixmap = QPixmap(playlist["cover"])
+        scaled = pixmap.scaled(
+            160, 160,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        cover.setPixmap(scaled)
+        cover.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        title = QLabel(playlist["title"])
+        title.setStyleSheet("color: white; font-size: 14px; font-weight: bold;")
+
+        count = QLabel(f"Треков: {len(playlist['tracks'])}")
+        count.setStyleSheet("color: grey; font-size: 12px;")
+
+        layout.addWidget(cover)
+        layout.addWidget(title)
+        layout.addWidget(count)
+
+        btn.clicked.connect(lambda checked=False, p=playlist: self.play_playlist(p))
+        return btn
+
+    def render_playlists(self):
+        while self.recently_playlist_layout.count():
+            item = self.recently_playlist_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        for playlist in self.playlists:
+            self.recently_playlist_layout.addWidget(self.playlist_card(playlist))
+
+        self.recently_playlist_layout.addStretch()
+
+    def play_playlist(self, playlist):
+        if not playlist["tracks"]:
+            return
+        self.active_queue = playlist["tracks"]
+        self.track_index = 0
+        self.apply_track()
+        self.music.play()
+        self.mus_but.setText("⏸")
+
+    def sync_library(self):
+        # Недавно игравшие
+        self.library_page.clear_section("recent")
+        for track in self.recent_track:
+            self.library_page.add_card("recent", self.recently_card(track))
+
+        # Лайкнутые
+        self.library_page.clear_section("liked")
+        for track in self.liked_tracks:
+            self.library_page.add_card("liked", self.recently_card(track))
+
+        # История
+        self.library_page.clear_section("history")
+        for track in self.history_items:
+            self.library_page.add_card("history", self.recently_card(track))
+
+        self.library_page.clear_section("playlists")
+        for playlist in self.playlists:
+            self.library_page.add_card("playlists", self.playlist_card(playlist))
+
+        self.apply_search(self.search_input.text())
+
 class LibraryPage(QWidget):
-    
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.active_filter = "all"
+
+        root_layout = QVBoxLayout(self)
+        root_layout.setContentsMargins(0, 12, 0, 0)
+        root_layout.setSpacing(16)
+
+        filters_layout = QHBoxLayout()
+        filters_layout.setSpacing(56)
+
+        filter_defs = [
+            ("all", "Все"),
+            ("recent", "Недавно игравшие"),
+            ("liked", "Лайкнутые"),
+            ("playlists", "Плейлисты"),
+            ("history", "История"),
+        ]
+
+        self.filter_buttons = {}
+        for key, title in filter_defs:
+            btn = QPushButton(title)
+            btn.setFixedHeight(30)
+            btn.setStyleSheet("color: white; font-weight: bold; font-size: 24px; border-radius: 8px;")
+            btn.clicked.connect(lambda checked=False, k=key: self.toggle_filter(k))
+            filters_layout.addWidget(btn)
+            self.filter_buttons[key] = btn
+
+        filters_layout.addStretch()
+        root_layout.addLayout(filters_layout)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setStyleSheet("background: transparent;")
+
+        content = QWidget()
+        content.setStyleSheet("background: transparent;")
+        self.sections_layout = QVBoxLayout(content)
+        self.sections_layout.setContentsMargins(0, 0, 8, 0)
+        self.sections_layout.setSpacing(20)
+
+        self.sections = {
+            "recent": self._create_section("Недавно игравшие"),
+            "liked": self._create_section("Лайкнутые"),
+            "playlists": self._create_section("Плейлисты"),
+            "history": self._create_section("История"),
+        }
+
+        for section_box in self.sections.values():
+            self.sections_layout.addWidget(section_box)
+
+        self.sections_layout.addStretch()
+        scroll.setWidget(content)
+        root_layout.addWidget(scroll)
+
+    def _create_section(self, title: str) -> QWidget:
+        box = QWidget()
+        box.setStyleSheet("background: transparent;")
+        layout = QVBoxLayout(box)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+
+        label = QLabel(title)
+        label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
+        layout.addWidget(label)
+
+        cards_layout = QHBoxLayout()
+        cards_layout.setSpacing(12)
+        cards_layout.addStretch()
+        layout.addLayout(cards_layout)
+
+        box.cards_layout = cards_layout
+        return box
+
+    def toggle_filter(self, key: str):
+        if key != "all" and self.active_filter == key:
+            self.active_filter = "all"
+        else:
+            self.active_filter = key
+
+        for sec_key, sec_widget in self.sections.items():
+            sec_widget.setVisible(self.active_filter in ("all", sec_key))
+
+    def add_card(self, section_key: str, card_widget: QWidget):
+        sec = self.sections.get(section_key)
+        if sec:
+            idx = max(0, sec.cards_layout.count() - 1)
+            sec.cards_layout.insertWidget(idx, card_widget)
+
+    def clear_section(self, section_key: str):
+        sec = self.sections.get(section_key)
+        if not sec:
+            return
+        layout = sec.cards_layout
+        # Удаляем всё, кроме последнего addStretch()
+        while layout.count() > 1:
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget:
+                widget.deleteLater()
+
+class DowloadPage(QWidget):
     def __init__(self):
         super().__init__()
         self.setStyleSheet("background-color: #121212;")
@@ -530,7 +849,7 @@ class LibraryPage(QWidget):
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(24, 24, 24, 24)
 
-        self.label = QLabel("Библиотека")
+        self.label = QLabel("Загрузить песню")
         self.label.setStyleSheet("color: white; font-size: 24px; font-weight: bold;")
         self.layout.addWidget(self.label)
         self.layout.addStretch()
