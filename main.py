@@ -1,6 +1,6 @@
 import sys
-from PySide6.QtWidgets import QWidget, QFrame,  QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget, QMenu, QScrollArea, QFileDialog, QFormLayout, QSizePolicy
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtWidgets import QWidget, QFrame, QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget, QMenu, QScrollArea, QFileDialog, QFormLayout, QSizePolicy
+from PySide6.QtCore import Qt, QUrl, QPoint
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtGui import QPixmap
 
@@ -17,14 +17,16 @@ class HomePage(QWidget):
 
         self.main_cont()
         self.side_bar()
+        self.main_music()
         self.help_button()
         self.main_label()
         self.photo_music()
-        self.main_music()
-        self.tracks()
-        self.volume_slider()
         self.progress_slider()
         self.music_button()
+        self.like_button()
+        self.setup_repeat_button()
+        self.tracks()
+        self.volume_slider()
         self.widgetstack()
         self.home_button()
         self.search_bar()
@@ -32,7 +34,6 @@ class HomePage(QWidget):
         self.home_layout()
         self.recently_track(self.track)
         self.liked_track_list()
-        self.like_button()
         self.history_track()
         self.init_playlists()
         self.liked_track()
@@ -41,6 +42,12 @@ class HomePage(QWidget):
         self.liked_playlist()
         self.apply_track()
         self.sync_library()
+
+        self._style_nav_button(self.h_but, "home")
+        self._style_nav_button(self.library_but, "library")
+        self._style_nav_button(self.dowload_but, "download")
+
+        self.set_active_nav("home")
 
         self.card_layout.addStretch()
 
@@ -53,11 +60,11 @@ class HomePage(QWidget):
         self.nav_row.setSpacing(10)
 
         self.h_but = QPushButton("Главная")
-        self.h_but.setFixedSize(80,30)
+        self.h_but.setFixedSize(90,30)
         self.h_but.setStyleSheet("color: white; font-weight: bold; font-size: 18px; border-radius: 8px;")
 
         self.library_but = QPushButton("Библиотека")
-        self.library_but.setFixedSize(110,30)
+        self.library_but.setFixedSize(120,30)
         self.library_but.setStyleSheet("color: white; font-weight: bold; font-size: 18px; border-radius: 8px;")
 
         self.nav_row.addWidget(self.h_but)
@@ -158,6 +165,7 @@ class HomePage(QWidget):
 
     def ondowload(self):
         self.stack.setCurrentWidget(self.dowload_page)
+        self.set_active_nav("dowload")
 
     def widgetstack(self):
         self.stack = QStackedWidget()
@@ -183,11 +191,61 @@ class HomePage(QWidget):
         self.move_recently(self.current_track)
         self.update_like_button()
 
+    NAV_BTN_QSS = """
+        QPushButton {
+            background-color: transparent;
+            color: #9e9e9e;
+            font-weight: bold;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            padding: 4px 8px;
+        }
+        QPushButton:hover {
+            color: #dcdcdc;
+            background-color: transparent;
+        }
+        QPushButton[active="true"] {
+            color: white;
+        }
+        QPushButton[active="true"]:hover {
+            color: white;
+            background-color: transparent;
+        }
+        """
+
+
+    def _style_nav_button(self, btn, key):
+        btn.setProperty("active", "false")
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setStyleSheet(self.NAV_BTN_QSS)
+        btn.setProperty("nav_key", key)
+
+
+    def set_active_nav(self, active_key):
+        nav_buttons = {
+            "home": getattr(self, "h_but", None),
+            "library": getattr(self, "library_but", None),
+            "dowload": getattr(self, "dowload_but", None),
+        }
+
+        for key, btn in nav_buttons.items():
+            if btn is None:
+                continue
+            is_active = "true" if key == active_key else "false"
+            btn.setProperty("active", is_active)
+
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+            btn.update()
+
     def onhome(self):
         self.stack.setCurrentWidget(self.home_page)
+        self.set_active_nav("home")
 
     def onlibrary(self):
         self.stack.setCurrentWidget(self.library_page)
+        self.set_active_nav("library")
 
     def tracks(self):
         self.track_index = 0
@@ -223,21 +281,6 @@ class HomePage(QWidget):
           "author": "zhanulka"
               },
                      ]
-
-    def apply_track(self):
-        if not self.active_queue:
-            return
-        self.track_index = self.track_index % len(self.active_queue)
-        self.current_track = self.active_queue[self.track_index]
-        self.title_label.setText(self.current_track["title"])
-        self.author_label.setText(self.current_track["author"])
-        pixmap = QPixmap(self.current_track["cover"])
-        scaled = pixmap.scaled(360, 360, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-        self.cover_label.setPixmap(scaled)
-        self.music.setSource(QUrl.fromLocalFile(self.current_track["audio"]))
-
-        self.move_recently(self.current_track)
-        self.update_like_button()
 
     def main_cont(self):
         self.widget = QWidget()
@@ -368,12 +411,12 @@ class HomePage(QWidget):
     def main_label(self):
         self.title_label = QLabel()
         self.title_label.resize(420, 220)
-        self.title_label.setStyleSheet("font-size: 16px; font-weight: bold; color: white;")
+        self.title_label.setStyleSheet("font-size: 18px; font-weight: bold; color: white;")
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.author_label = QLabel()
         self.author_label.resize(420, 220)
-        self.author_label.setStyleSheet("font-size: 14px; font-weight: bold; color: grey;")
+        self.author_label.setStyleSheet("font-size: 16px; font-weight: bold; color: grey;")
         self.author_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.card_layout.addWidget(self.title_label)
@@ -393,16 +436,55 @@ class HomePage(QWidget):
         self.buttons.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.back_but = QPushButton("⏮")
-        self.back_but.setFixedSize(48, 48)
-        self.back_but.setStyleSheet("border-radius: 24px; background-color: white; color: black;")
+        self.back_but.setFixedSize(38, 38)
+        self.back_but.setStyleSheet(""" 
+        QPushButton {
+            background-color: transparent;
+            color: white;
+            border: none;
+            border-radius: 16px;
+        }
+        QPushButton:hover {
+            color: rgba(255, 255, 255, 0.12);
+        }
+        QPushButton: pressed {
+            color: rgba(255, 255, 255, 0.2);
+        }
+        """)
 
         self.next_but = QPushButton("⏭")
-        self.next_but.setFixedSize(48, 48)
-        self.next_but.setStyleSheet("border-radius: 24px; background-color: white; color: black;")
+        self.next_but.setFixedSize(38, 38)
+        self.next_but.setStyleSheet("""
+        QPushButton {
+            background-color: transparent;
+            color: white;
+            border: none;
+            border-radius: 16px;
+        }
+        QPushButton:hover {
+            color: rgba(255, 255, 255, 0.12);
+        }
+        QPushButton: pressed {
+            color: rgba(255, 255, 255, 0.2);
+        }
+        """)
 
         self.mus_but = QPushButton("▶")
-        self.mus_but.setFixedSize(64,64)
-        self.mus_but.setStyleSheet("border-radius: 32px; background-color: white; color: black;")
+        self.mus_but.setFixedSize(48,48)
+        self.mus_but.setStyleSheet("""
+        QPushButton {
+            background-color: transparent;
+            color: white;
+            border: none;
+            border-radius: 16px;
+        }
+        QPushButton:hover {
+            color: rgba(255, 255, 255, 0.12);
+        }
+        QPushButton: pressed {
+            color: rgba(255, 255, 255, 0.2);
+        }
+        """)
 
         self.buttons.addWidget(self.back_but)
         self.buttons.addWidget(self.mus_but)
@@ -439,29 +521,71 @@ class HomePage(QWidget):
         self.vol_label.setText(f"{value}%")
 
     def volume_slider(self):
+        spacer = QLabel("")
+        spacer.setFixedWidth(38)
+
         self.vol_layout = QHBoxLayout()
+        self.vol_layout.setContentsMargins(0, 0, 0, 0)
+        self.vol_layout.setSpacing(8)
+
         self.v_slider = QSlider(Qt.Orientation.Horizontal)
         self.v_slider.setRange(0, 100)
         self.v_slider.setValue(50)
+        self.v_slider.setFixedHeight(20)
+        self.v_slider.setStyleSheet("""
+        QSlider::groove:horizontal {
+            height: 4px;
+            background: #535353;
+            border-radius: 2px;
+        }
+        QSlider::sub-page:horizontal {
+            background: white;
+            border-radius: 2px;
+        }
+        QSlider::handle:horizontal {
+            background: white;
+            width: 12px;
+            height: 12px;
+            margin: -4px 0;
+            border-radius: 6px;
+        }
+        QSlider::handle:horizontal:hover {
+            width: 14px;
+            height: 14px;
+            margin: -5px 0;
+            border-radius: 7px;
+        }
+        """)
+
+        def on_vol_click(event):
+            if event.button() == Qt.MouseButton.LeftButton and self.v_slider.maximum() > self.v_slider.minimum():
+                ratio = max(0.0, min(1.0, event.position().x() / max(1, self.v_slider.width())))
+                span = self.v_slider.maximum() - self.v_slider.minimum()
+                value = int(self.v_slider.minimum() + ratio * span)
+                self.v_slider.setValue(value)
+            QSlider.mousePressEvent(self.v_slider, event)
+
+        self.v_slider.mousePressEvent = on_vol_click
         self.v_slider.valueChanged.connect(self.volume_change)
-        self.v_slider.setFixedWidth(360)
-        self.card_layout.addWidget(self.v_slider, alignment=Qt.AlignmentFlag.AlignCenter)
-        self.v_slider.setStyleSheet("color: white;")
 
         self.vol_label = QLabel("50%")
         self.vol_label.setFixedWidth(42)
         self.vol_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.vol_label.setStyleSheet("color: white;")
 
-        self.vol_layout.addWidget(self.v_slider)
+        self.vol_layout.addWidget(spacer)        
+        self.vol_layout.addWidget(self.v_slider, stretch=1)
         self.vol_layout.addWidget(self.vol_label)
         self.card_layout.addLayout(self.vol_layout)
 
     def photo_music(self):
         self.ph_mus = QPixmap("assets/nakolki.jpg")
         self.cover_label = QLabel()
-
-        self.scaled_pixmap = self.ph_mus.scaled(360, 360, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        self.scaled_pixmap = self.ph_mus.scaled(
+            360, 360,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
         self.cover_label.setPixmap(self.scaled_pixmap)
         self.card_layout.addWidget(self.cover_label, alignment=Qt.AlignmentFlag.AlignCenter)
    
@@ -478,31 +602,64 @@ class HomePage(QWidget):
         self.time_current.setText(self.format_time(position))
 
     def progress_slider(self):
-        self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.slider.setFixedWidth(360)
-        self.card_layout.addWidget(self.slider, alignment=Qt.AlignmentFlag.AlignCenter)
-        self.slider.setStyleSheet("color: white;")
-
-        time_layout = QHBoxLayout()
-        time_layout.setContentsMargins(50, 0, 50, 0)
+        row_layout = QHBoxLayout()
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.setSpacing(10)
 
         self.time_current = QLabel("00:00")
         self.time_current.setStyleSheet("color: white; font-size: 12px;")
 
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.setMinimumWidth(180)
+        self.slider.setStyleSheet("""
+        QSlider::groove:horizontal {
+            height: 4px;
+            background: #535353;
+            border-radius: 2px;
+        }
+        QSlider::sub-page:horizontal {
+            background: white;
+            border-radius: 2px;
+        }
+        QSlider::handle:horizontal {
+            background: white;
+            width: 12px;
+            height: 12px;
+            margin: -4px 0;
+            border-radius: 6px;
+        }
+        QSlider::handle:horizontal:hover {
+            width: 14px;
+            height: 14px;
+            margin: -5px 0;
+            border-radius: 7px;
+        }
+        """)
+
+        def on_slider_click(event):
+            if event.button() == Qt.MouseButton.LeftButton and self.slider.maximum() > self.slider.minimum():
+                ratio = max(0.0, min(1.0, event.position().x() / max(1, self.slider.width())))
+                span = self.slider.maximum() - self.slider.minimum()
+                value = int(self.slider.minimum() + ratio * span)
+                self.slider.setValue(value)
+                self.seek_position(value)
+            QSlider.mousePressEvent(self.slider, event)
+
+        self.slider.mousePressEvent = on_slider_click
+
         self.time_total = QLabel("00:00")
         self.time_total.setStyleSheet("color: white; font-size: 12px;")
 
-        time_layout.addWidget(self.time_current)
-        time_layout.addStretch()
-        time_layout.addWidget(self.time_total)
+        row_layout.addWidget(self.time_current)
+        row_layout.addWidget(self.slider)
+        row_layout.addWidget(self.time_total)
 
-        self.card_layout.addLayout(time_layout)
-
-        self.music.durationChanged.connect(self.update_duration)
-        self.music.positionChanged.connect(self.update_position)
+        self.card_layout.addLayout(row_layout)
+        
+        if hasattr(self, "music"):
+            self.music.durationChanged.connect(self.update_duration)
+            self.music.positionChanged.connect(self.update_position)
         self.slider.sliderMoved.connect(self.seek_position)
-
-        self.card_layout.addStretch()
     
     def format_time(self, ms: int) -> str:
         if ms < 0:
@@ -511,6 +668,67 @@ class HomePage(QWidget):
         minutes = total_sec // 60
         seconds = total_sec % 60
         return f"{minutes:02d}:{seconds:02d}"
+
+    def setup_repeat_button(self, target_layout=None):
+        layout = target_layout or getattr(self, "buttons", None)
+        if layout is None:
+            return
+
+        self.is_repeat = False
+
+        self.repeat_btn = QPushButton("⟳")
+        self.repeat_btn.setFixedSize(36, 36)
+        self.repeat_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.apply_repeat_style()
+
+        def toggle_repeat():
+            self.is_repeat = not self.is_repeat
+            self.apply_repeat_style()
+
+        self.repeat_btn.clicked.connect(toggle_repeat)
+        if hasattr(self, "music"):
+            self.music.mediaStatusChanged.connect(self.on_media_status_changed)
+
+        layout.insertWidget(0, self.repeat_btn)
+        self.repeat_btn.show()
+
+    def apply_repeat_style(self):
+        if getattr(self, "is_repeat", False):
+            self.repeat_btn.setStyleSheet("""
+                QPushButton {
+                    background-color: transparent;
+                    color: #1db954;
+                    font-size: 16px;
+                    border: none;
+                    border-radius: 18px;
+                }
+                QPushButton:hover {
+                    background-color: transparent;
+                    color: #1ed760;
+                }
+            """)
+        else:
+            self.repeat_btn.setStyleSheet("""
+                QPushButton {
+                    background-color: transparent;
+                    color: #b3b3b3;
+                    font-size: 16px;
+                    border: none;
+                    border-radius: 18px;
+                }
+                QPushButton:hover {
+                    background-color: transparent;
+                    color: white;
+                }
+            """)
+
+    def on_media_status_changed(self, status):
+        if status == QMediaPlayer.MediaStatus.EndOfMedia:
+            if getattr(self, "is_repeat", False):
+                self.music.setPosition(0)
+                self.music.play()
+            elif hasattr(self, "next_button"):
+                self.next_button()
 
     def home_layout(self):
         self.basic_layout = QVBoxLayout(self.home_page)
@@ -585,16 +803,50 @@ class HomePage(QWidget):
     def like_button(self):
         self.like_but = QPushButton("♡")
         self.like_but.setFixedSize(38, 38)
-        self.like_but.setStyleSheet("border-radius: 18px; color: white; background-color: #202020")
+        self.like_but.setCursor(Qt.CursorShape.PointingHandCursor)
 
         self.buttons.addWidget(self.like_but)
         self.like_but.clicked.connect(self.toggle_like)
+        self.update_like_button()
 
     def update_like_button(self):
-        if self.current_track in self.liked_tracks:
+        liked = hasattr(self, "current_track") and self.current_track in self.liked_tracks
+        if liked:
             self.like_but.setText("♥")
+            self.like_but.setStyleSheet("""
+            QPushButton {
+                background-color: transparent;
+                color: #ff4d6d;
+                font-size: 18px;
+                border: none;
+                border-radius: 18px;
+            }
+            QPushButton:hover {
+                background-color: transparent;
+                color: #ff758f;
+            }
+            QPushButton:pressed {
+                background-color: transparent;
+            }
+            """)
         else:
             self.like_but.setText("♡")
+            self.like_but.setStyleSheet("""
+            QPushButton {
+                background-color: transparent;
+                color: #d4d4d4;
+                font-size: 18px;
+                border: none;
+                border-radius: 18px;
+            }
+            QPushButton:hover {
+                background-color: transparent;
+                color: white;
+            }
+            QPushButton:pressed {
+                background-color: transparent;
+            }
+            """)
 
     def toggle_like(self):
         if self.current_track in self.liked_tracks:
@@ -744,7 +996,7 @@ class HomePage(QWidget):
         self.stack.addWidget(self.dowload_page)
 
         self.dowload_but = QPushButton("Загрузить")
-        self.dowload_but.setFixedSize(100, 30)
+        self.dowload_but.setFixedSize(110, 30)
         self.dowload_but.setStyleSheet("color: white; font-weight: bold; font-size: 18px; border-radius: 8px;")
 
         insert_index = max(0, self.nav_row.count() - 1)
@@ -776,8 +1028,32 @@ class HomePage(QWidget):
         return scroll, row_layout
 
 class LibraryPage(QWidget):
+    LIB_BTN_QSS = """
+    QPushButton {
+        background-color: transparent;
+        color: #9e9e9e;
+        font-weight: bold;
+        font-size: 24px;
+        border: none;
+        border-radius: 8px;
+        padding: 4px 10px;
+    }
+    QPushButton:hover {
+        color: #dcdcdc;
+        background-color: transparent;
+    }
+    QPushButton[active="true"] {
+        color: white;
+    }
+    QPushButton[active="true"]:hover {
+        color: white;
+        background-color: transparent;
+    }
+    """
+
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.lib_nav_buttons = {}
         self.active_filter = "all"
 
         root_layout = QVBoxLayout(self)
@@ -798,11 +1074,12 @@ class LibraryPage(QWidget):
         self.filter_buttons = {}
         for key, title in filter_defs:
             btn = QPushButton(title)
-            btn.setFixedHeight(30)
-            btn.setStyleSheet("color: white; font-weight: bold; font-size: 24px; border-radius: 8px;")
-            btn.clicked.connect(lambda checked=False, k=key: self.toggle_filter(k))
+            btn.setMinimumHeight(36)
+            self.register_nav_button(key, btn, callback=lambda k=key: self.toggle_filter(k))
             filters_layout.addWidget(btn)
             self.filter_buttons[key] = btn
+
+        self.set_active_nav("all")
 
         filters_layout.addStretch()
         root_layout.addLayout(filters_layout)
@@ -860,6 +1137,9 @@ class LibraryPage(QWidget):
         for sec_key, sec_widget in self.sections.items():
             sec_widget.setVisible(self.active_filter in ("all", sec_key))
 
+        # Подсвечиваем актуальную кнопку фильтра (включая возврат на "all")
+        self.set_active_nav(self.active_filter)
+
     def add_card(self, section_key: str, card_widget: QWidget):
         sec = self.sections.get(section_key)
         if sec:
@@ -871,12 +1151,35 @@ class LibraryPage(QWidget):
         if not sec:
             return
         layout = sec.cards_layout
-        # Удаляем всё, кроме последнего addStretch()
         while layout.count() > 1:
             item = layout.takeAt(0)
             widget = item.widget()
             if widget:
                 widget.deleteLater()
+
+    def register_nav_button(self, key, button, callback=None):
+        if button is None:
+            return
+        button.setProperty("active", "false")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setStyleSheet(self.LIB_BTN_QSS)
+        self.lib_nav_buttons[key] = button
+
+        def on_click():
+            self.set_active_nav(key)
+            if callable(callback):
+                callback()
+
+        button.clicked.connect(on_click)
+
+    def set_active_nav(self, active_key):
+        for key, btn in self.lib_nav_buttons.items():
+            if btn is None:
+                continue
+            btn.setProperty("active", "true" if key == active_key else "false")
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+            btn.update()
 
 class DowloadPage(QWidget):
     def __init__(self, on_add_track=None):
