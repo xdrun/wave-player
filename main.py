@@ -1,5 +1,5 @@
 import sys
-from PySide6.QtWidgets import QWidget, QFrame,  QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget, QMenu, QScrollArea
+from PySide6.QtWidgets import QWidget, QFrame,  QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget, QMenu, QScrollArea, QFileDialog, QFormLayout, QSizePolicy
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtGui import QPixmap
@@ -543,24 +543,24 @@ class HomePage(QWidget):
         label = QLabel("Недавно игравшие")
         label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
         self.basic_layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignLeft)
-        
-        self.recent_track_layout = QHBoxLayout()
-        self.basic_layout.addLayout(self.recent_track_layout)
+
+        scroll, self.recent_track_layout = self._create_home_scroll_row()
+        self.basic_layout.addWidget(scroll)
         self.basic_layout.addSpacing(52)
 
         self.recent_track = list(self.track)
         self.render_recent_track()
 
     def render_recent_track(self):
-        while self.recent_track_layout.count():
-            item = self.recent_track_layout.takeAt(0)
+        layout = self.recent_track_layout
+        while layout.count() > 1:
+            item = layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
                 widget.deleteLater()
-        
+
         for track in self.recent_track:
-            card = self.recently_card(track)
-            self.recent_track_layout.addWidget(card)
+            layout.insertWidget(layout.count() - 1, self.recently_card(track))
     
     def move_recently(self, track):
         if track in self.recent_track:
@@ -574,9 +574,9 @@ class HomePage(QWidget):
         label = QLabel("Любимые песни")
         label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
         self.basic_layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignLeft)
-        
-        self.liked_track_layout = QHBoxLayout()
-        self.basic_layout.addLayout(self.liked_track_layout)
+
+        scroll, self.liked_track_layout = self._create_home_scroll_row()
+        self.basic_layout.addWidget(scroll)
         self.basic_layout.addSpacing(52)
 
     def liked_track_list(self):
@@ -604,18 +604,18 @@ class HomePage(QWidget):
         
         self.update_like_button()
         self.render_liked_track()
-
         self.sync_library()
 
     def render_liked_track(self):
-        while self.liked_track_layout.count():
-            item = self.liked_track_layout.takeAt(0)
+        layout = self.liked_track_layout
+        while layout.count() > 1:
+            item = layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
                 widget.deleteLater()
 
         for track in self.liked_tracks:
-            self.liked_track_layout.addWidget(self.recently_card(track))
+            layout.insertWidget(layout.count() - 1, self.recently_card(track))
 
         self.liked_track_layout.addStretch()
 
@@ -624,8 +624,8 @@ class HomePage(QWidget):
         label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
         self.basic_layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignLeft)
 
-        self.recently_playlist_layout = QHBoxLayout()
-        self.basic_layout.addLayout(self.recently_playlist_layout)
+        scroll, self.recently_playlist_layout = self._create_home_scroll_row()
+        self.basic_layout.addWidget(scroll)
         self.basic_layout.addSpacing(52)
 
     def liked_playlist(self):
@@ -633,8 +633,8 @@ class HomePage(QWidget):
         label.setStyleSheet("color: white; font-size: 18px; font-weight: bold;")
         self.basic_layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignLeft)
 
-        self.liked_playlist_layout = QHBoxLayout()
-        self.basic_layout.addLayout(self.liked_playlist_layout)
+        scroll, self.liked_playlist_layout = self._create_home_scroll_row()
+        self.basic_layout.addWidget(scroll)
         self.basic_layout.addStretch()
 
     def init_playlists(self):
@@ -696,14 +696,15 @@ class HomePage(QWidget):
         return btn
 
     def render_playlists(self):
-        while self.recently_playlist_layout.count():
-            item = self.recently_playlist_layout.takeAt(0)
+        layout = self.recently_playlist_layout
+        while layout.count() > 1:
+            item = layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
                 widget.deleteLater()
 
         for playlist in self.playlists:
-            self.recently_playlist_layout.addWidget(self.playlist_card(playlist))
+            layout.insertWidget(layout.count() - 1, self.playlist_card(playlist))
 
         self.recently_playlist_layout.addStretch()
 
@@ -737,6 +738,42 @@ class HomePage(QWidget):
             self.library_page.add_card("playlists", self.playlist_card(playlist))
 
         self.apply_search(self.search_input.text())
+
+    def dowload_button(self):
+        self.dowload_page = DowloadPage(on_add_track=self.add_new_track)
+        self.stack.addWidget(self.dowload_page)
+
+        self.dowload_but = QPushButton("Загрузить")
+        self.dowload_but.setFixedSize(100, 30)
+        self.dowload_but.setStyleSheet("color: white; font-weight: bold; font-size: 18px; border-radius: 8px;")
+
+        insert_index = max(0, self.nav_row.count() - 1)
+        self.nav_row.insertWidget(insert_index, self.dowload_but)
+
+        self.dowload_but.clicked.connect(self.ondowload)
+
+    def add_new_track(self, track: dict):
+        self.track.append(track)
+        self.recent_track.insert(0, track)
+        self.render_recent_track()
+        self.sync_library()
+
+    def _create_home_scroll_row(self):
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setStyleSheet("background: transparent;")
+
+        content = QWidget()
+        content.setMinimumWidth(0)
+        content.setStyleSheet("background: transparent;")
+        row_layout = QHBoxLayout(content)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.setSpacing(12)
+        row_layout.addStretch()
+
+        scroll.setWidget(content)
+        return scroll, row_layout
 
 class LibraryPage(QWidget):
     def __init__(self, parent=None):
@@ -842,17 +879,139 @@ class LibraryPage(QWidget):
                 widget.deleteLater()
 
 class DowloadPage(QWidget):
-    def __init__(self):
+    def __init__(self, on_add_track=None):
         super().__init__()
+        self.on_add_track = on_add_track
         self.setStyleSheet("background-color: #121212;")
 
-        self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(24, 24, 24, 24)
+        self.root = QVBoxLayout(self)
+        self.root.setContentsMargins(24, 24, 24, 24)
+        self.root.setSpacing(16)
 
-        self.label = QLabel("Загрузить песню")
-        self.label.setStyleSheet("color: white; font-size: 24px; font-weight: bold;")
-        self.layout.addWidget(self.label)
-        self.layout.addStretch()
+        title = QLabel("Загрузить песню из файла")
+        title.setStyleSheet("color: white; font-size: 24px; font-weight: bold;")
+        self.root.addWidget(title)
+
+        form = QFormLayout()
+        form.setSpacing(12)
+
+        input_style = (
+            "background-color: #202020; color: white; "
+            "border-radius: 6px; padding: 8px 10px; font-size: 14px;"
+        )
+        btn_style = (
+            "background-color: #282828; color: white; "
+            "border-radius: 6px; padding: 8px 14px; font-size: 14px; font-weight: bold;"
+        )
+
+        self.title_input = QLineEdit()
+        self.title_input.setPlaceholderText("Название трека")
+        self.title_input.setStyleSheet(input_style)
+
+        self.author_input = QLineEdit()
+        self.author_input.setPlaceholderText("Исполнитель")
+        self.author_input.setStyleSheet(input_style)
+
+        audio_row = QHBoxLayout()
+        self.audio_input = QLineEdit()
+        self.audio_input.setPlaceholderText("Путь к файлу")
+        self.audio_input.setStyleSheet(input_style)
+        audio_btn = QPushButton("Файл")
+        audio_btn.setStyleSheet(btn_style)
+        audio_btn.clicked.connect(self.pick_audio)
+        audio_row.addWidget(self.audio_input)
+        audio_row.addWidget(audio_btn)
+
+        cover_row = QHBoxLayout()
+        self.cover_input = QLineEdit()
+        self.cover_input.setPlaceholderText("Обложка (не обязательно)")
+        self.cover_input.setStyleSheet(input_style)
+        cover_btn = QPushButton("Картинка")
+        cover_btn.setStyleSheet(btn_style)
+        cover_btn.clicked.connect(self.pick_cover)
+        cover_row.addWidget(self.cover_input)
+        cover_row.addWidget(cover_btn)
+
+        form.addRow(self.title_input)
+        form.addRow(self.author_input)
+        form.addRow(audio_row)
+        form.addRow(cover_row)
+
+        self.root.addLayout(form)
+
+        self.status_label = QLabel("")
+        self.status_label.setStyleSheet("color: grey; font-size: 16px;")
+        self.root.addWidget(self.status_label)
+
+        add_btn = QPushButton("Добавить в плеер")
+        add_btn.setFixedWidth(200)
+        add_btn.setStyleSheet(
+            "background-color: white; color: black; "
+            "border-radius: 8px; padding: 10px 16px; font-size: 18px; font-weight: bold;"
+        )
+        add_btn.clicked.connect(self.submit_track)
+        self.root.addWidget(add_btn)
+
+        self.root.addStretch()
+
+    def set_status(self, text: str, color: str = "grey"):
+        self.status_label.setStyleSheet(f"color: {color}; font-size: 16px;")
+        self.status_label.setText(text)
+
+    def hideEvent(self, event):
+        self.set_status("")
+        super().hideEvent(event)
+
+    def _field_label(self, text: str) -> QLabel:
+        lbl = QLabel(text)
+        lbl.setStyleSheet("color: white; font-size: 14px; font-weight: bold;")
+        return lbl
+
+    def pick_audio(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Выбрать аудиофайл",
+            "",
+            "Аудиофайлы (*.mp3 *.wav *.ogg *.flac *.m4a);;Все файлы (*)",
+        )
+        if path:
+            self.audio_input.setText(path)
+
+    def pick_cover(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Выбрать обложку",
+            "",
+            "Изображения (*.jpg *.jpeg *.png *.webp);;Все файлы (*)",
+        )
+        if path:
+            self.cover_input.setText(path)
+
+    def submit_track(self):
+        audio = self.audio_input.text().strip()
+        if not audio:
+            self.set_status("Укажи путь к аудиофайлу.", "red")
+            return
+
+        title = self.title_input.text().strip() or audio.split("/")[-1].rsplit(".", 1)[0]
+        author = self.author_input.text().strip() or "Неизвестный исполнитель"
+        cover = self.cover_input.text().strip() or "assets/nakolki.jpg"
+
+        track = {
+            "title": title,
+            "author": author,
+            "audio": audio,
+            "cover": cover,
+        }
+
+        if self.on_add_track:
+            self.on_add_track(track)
+
+        self.title_input.clear()
+        self.author_input.clear()
+        self.audio_input.clear()
+        self.cover_input.clear()
+        self.set_status(f"Добавлено: {title}", "green")
 
 app = QApplication(sys.argv)
 
