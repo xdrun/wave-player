@@ -1,8 +1,8 @@
 import sys
-from PySide6.QtWidgets import QWidget, QFrame, QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget, QMenu, QScrollArea, QFileDialog, QFormLayout, QSizePolicy
-from PySide6.QtCore import Qt, QUrl, QPoint
+from PySide6.QtWidgets import QWidget, QFrame, QApplication, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSlider, QLineEdit, QStackedWidget, QMenu, QScrollArea, QFileDialog, QFormLayout, QSizePolicy, QDialog, QMessageBox, QCheckBox
+from PySide6.QtCore import Qt, QUrl, QPoint, QSize
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QPixmap, QIcon
 
 
 class HomePage(QWidget):
@@ -342,23 +342,199 @@ class HomePage(QWidget):
         self.slide_layout.insertLayout(0, top_bar)
 
         self.help_menu = QMenu(self)
-        self.help_menu.setStyleSheet("background-color: #181818; color: white")
+        self.help_menu.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.help_menu.setStyleSheet("""
+        QMenu {
+            background-color: transparent;
+            color: white;
+            border: 1px solid #2a2a2a;
+            border-radius: 6px;
+            padding: 4px;
+        }
+        QMenu::item {
+            padding: 6px 14px;
+            border-radius: 4px;
+        }
+        QMenu::item:selected {
+            background-color: #282828;
+            color: white;
+        }
+        QMenu::separator {
+            height: 1px;
+            background: #2a2a2a;
+            margin: 4px 8px;
+        }
+        """)
+
         setting_action = self.help_menu.addAction("Настройки")
         language_action = self.help_menu.addAction("Язык")
+        clear_history_action = self.help_menu.addAction("Очистить историю")
+        self.help_menu.addSeparator()
+        about_action = self.help_menu.addAction("О програме")
 
         setting_action.triggered.connect(self.open_setting)
         language_action.triggered.connect(self.change_language)
+        clear_history_action.triggered.connect(self.clear_history)
+        about_action.triggered.connect(self.open_about)
 
         self.help_but.clicked.connect(self.open_help_menu)
+
+    DIALOG_QSS = """
+        QDialog {
+            background-color: ;
+            color: white;
+            font-size: 14px;
+        }
+        QLabel {
+            color: #e0e0e0;
+        }
+        QCheckBox {
+            color: white;
+            spacing: 8px;
+        }
+        QCheckBox::indicator {
+            width: 18px;
+            height: 18px;
+            border-radius: 4px;
+            border: 1px solid #555555;
+            background-color: transparent;
+        }
+        QCheckBox::indicator:checked {
+            background-color: white;
+            border-color: white;
+        }
+        QComboBox {
+            background-color: #202020;
+            color: white;
+            border: 1px solid #333333;
+            border-radius: 6px;
+            padding: 6px 10px;
+        }
+        QComboBox QAbstractItemView {
+            background-color: #181818;
+            color: white;
+            selection-background-color: #282828;
+        }
+        QPushButton {
+            background-color: #282828;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-weight: bold;
+        }
+        QPushButton:hover {
+            background-color: #363636;
+        }
+        """
 
     def open_help_menu(self):
         self.help_menu.exec(self.help_but.mapToGlobal(self.help_but.rect().bottomLeft()))
 
     def open_setting(self):
-        pass
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Настройки")
+        dlg.resize(420, 220)
+        dlg.setMinimumSize(360, 180)
+        dlg.setStyleSheet(self.DIALOG_QSS)
+
+        layout = QVBoxLayout(dlg)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(14)
+
+        auto_repeat_cb = QCheckBox("Автоповтор текущего трека")
+        auto_repeat_cb.setChecked(getattr(self, "is_repeat", False))
+        layout.addWidget(auto_repeat_cb)
+
+        layout.addStretch()
+
+        save_btn = QPushButton("Сохранить")
+        save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        save_btn.clicked.connect(dlg.accept)
+        layout.addWidget(save_btn)
+
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.is_repeat = auto_repeat_cb.isChecked()
+            if hasattr(self, "apply_repeat_style"):
+                self.apply_repeat_style()
+            if hasattr(self, "save_data"):
+                self.save_data()
 
     def change_language(self):
-        pass
+        current = getattr(self, "lang", "ru")
+        self.lang = "en" if current == "ru" else "ru"
+
+        if hasattr(self, "apply_language"):
+            self.apply_language()
+        if hasattr(self, "save_data"):
+            self.save_data()
+
+        lang_name = "English" if self.lang == "en" else "Русский"
+        msg = QMessageBox(self)
+        msg.setWindowTitle("Язык" if self.lang == "ru" else "Language")
+        msg.setText(
+            f"Выбран язык: {lang_name}"
+            if self.lang == "ru"
+            else f"Selected language: {lang_name}"
+        )
+        msg.setMinimumSize(360, 160)
+        msg.setStyleSheet(self.DIALOG_QSS)
+        msg.exec()
+
+    def clear_history(self):
+        dlg = QDialog()
+        dlg.setWindowTitle("Очистить историю")
+        dlg.setMinimumSize(360, 160)
+        dlg.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        dlg.setStyleSheet(self.DIALOG_QSS)
+
+        layout = QVBoxLayout(dlg)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(16)
+
+        label = QLabel("Очистить историю прослушиваний?")
+        layout.addWidget(label)
+
+        layout.addStretch()
+
+        btns = QHBoxLayout()
+        btns.setSpacing(10)
+
+        no_btn = QPushButton("Нет")
+        yes_btn = QPushButton("Да")
+        no_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        yes_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        no_btn.clicked.connect(dlg.reject)
+        yes_btn.clicked.connect(dlg.accept)
+
+        btns.addStretch()
+        btns.addWidget(no_btn)
+        btns.addWidget(yes_btn)
+        layout.addLayout(btns)
+
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        if hasattr(self, "history_items"):
+            self.history_items.clear()
+
+        if hasattr(self, "render_history"):
+            self.render_history()
+
+        if hasattr(self, "sync_library"):
+            self.sync_library()
+
+        if hasattr(self, "save_data"):
+            self.save_data()
+
+    def open_about(self):
+        msg = QMessageBox(self)
+        msg.setWindowTitle("О программе")
+        msg.setText("<b>Sound Player</b><br>Минималистичный плеер на PySide6")
+        msg.setMinimumSize(360, 160)
+        msg.setStyleSheet(self.DIALOG_QSS)
+        msg.exec()
 
     def history_track(self):
         self.history_items = []
